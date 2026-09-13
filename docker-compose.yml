@@ -4,6 +4,5 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: buzzer
-    ports:
-      - "4000:4000"
+    network_mode: host
     restart: unless-stopped
