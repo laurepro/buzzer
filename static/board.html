@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Buzzer Board</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="icon.png">
+    <style type="text/css">
+      @font-face {
+        font-family: 'Komika text';
+        font-style: normal;
+        src: local('Komika Text'), local('Komika text'), url('KOMTXT__.ttf') format('truetype');
+      }
+
+      body {
+        font-family: sans-serif;
+        text-align: center;
+        color: white;
+        background-color: black;
+        font-family: 'Komika text', sans-serif;
+      }
+
+      .container {
+        display: flex;
+        width: 100%;
+      }
+
+      .container .gamearea {
+        flex: 1;
+      }
+
+      .hide {
+        display: none !important;
+      }
+      .active {
+        color: forestgreen;
+      }
+      .inactive {
+        color: red;
+      }
+
+      #buzzer-state {
+        font-size: 13vw;
+      }
+
+      #clock-container {
+        font-size: 31vw;
+      }
+
+      #buzz-list {
+        margin: 0;
+        padding: 0;
+        font-size: 7vw;
+        list-style-position: inside;
+      }
+
+      #buzz-list li {
+        background-color: rgb(187, 122, 0);
+        border-radius: 9999px;
+        display: flex;
+        width: 80%;
+        margin: 1.5rem 1.5rem 1.5rem auto;
+        padding: 0.5rem 1rem 0.5rem 0;
+        line-height: 1.25;
+      }
+
+      #buzz-list li:first-child {
+        background-color: rgb(0, 122, 187);
+      }
+
+      #buzz-list li.ok {
+        background-color: forestgreen;
+      }
+      #buzz-list li.ok:before {
+        content: '\1F44D';
+        font-size: 7vw;
+        margin-left: auto;
+        order: 2;
+      }
+
+      #buzz-list li.ko {
+        background-color: red;
+      }
+      #buzz-list li.ko:before {
+        content: '\1F44E';
+        font-size: 7vw;
+        margin-left: auto;
+        order: 2;
+      }
+
+      #buzz-list img {
+        width: 10vw;
+        height: 10vw;
+        border-radius: 50%;
+        margin: -0.5rem;
+        margin-right: 1vw;
+        background-color: white;
+      }
+
+      .userlist li {
+        font-size: 3vw;
+        list-style: none;
+        background-color: #3995f9;
+        border-radius: 9999px;
+        display: flex;
+        width: 100%;
+        margin: 1.5rem 0;
+        padding: 0.5rem 0.5rem 0.5rem 0;
+        line-height: 1.25;
+      }
+
+      .userlist img {
+        width: 5vw;
+        height: 5vw;
+        border-radius: 50%;
+        margin: -0.5rem;
+        margin: -0.5rem;
+        margin-right: 1vw;
+        background-color: white;
+      }
+      
+      .userlist label {
+        margin-left: auto;
+        background-color: orangered;
+        color: white;
+        border-radius: 50%;
+        display: block;
+        width: 5vw;
+        height: 5vw;
+        margin-right: -0.5rem;
+        margin-top: -0.5rem;
+        margin-bottom: -0.5rem;
+        line-height: 1.6;
+        text-align: center;
+      }
+
+      #connection-qrcode {
+        display: block;
+        width: min(24vw, 220px);
+        height: auto;
+        margin: 1rem auto;
+        background: white;
+      }
+
+      #qrcode-user-container {
+        position: absolute;
+        bottom: 0;
+        right: 10px;     
+        font-size: 1.3rem   
+      }
+
+      #qrcode-host-container {
+        position: absolute;
+        bottom: 0;
+        left: 10px;     
+        font-size: 1.3rem   
+      }
+    </style>
+  </head>
+  <body>
+
+    <div class="container">
+      <div class="userlist hide">
+        <h1>Scores</h1>
+        <ol id="user-list"></ol>
+      </div>
+      <div class="gamearea">
+        <div class="buzzlist hide">
+          <h1>Qui a Buzz&eacute; ?</h1>
+          <ol id="buzz-list"></ol>
+        </div>
+
+        <h1 id="buzzer-state">Jeu<br>Pr&ecirc;t</h1>
+        <div id="qrcode-user-container">
+          <p>Scanner le QR code<br>pour rejoindre la partie</p>
+          <img id="connection-qrcode" src="/qrcode?user" alt="QR code de connexion">
+        </div>
+        <div id="qrcode-host-container">
+          <p>Scanner le QR code<br>pour contr&ocirc;ler la partie</p>
+          <img id="connection-qrcode" src="/qrcode?host" alt="QR code de contr&ocirc;le">
+        </div>
+      </div>
+    </div>
+    <script type="text/javascript" src="/socket.io/socket.io.js"></script>
+    <script type="text/javascript">
+      const $ = s => document.querySelector(s)
+      const show = elem => elem.classList.remove('hide')
+      const hide = elem => elem.classList.add('hide')
+
+      const buzzerState = $('#buzzer-state')
+      const buzzList = $('#buzz-list')
+      const buzzListContainer = buzzList.parentNode
+      const toggleStates = {'active': 'inactive', 'inactive': 'active'}
+      const qrCodeUserContainer = $('#qrcode-user-container')
+      const qrCodeHostContainer = $('#qrcode-host-container') 
+      const userList = $('#user-list')
+      const userListContainer = userList.parentNode 
+      const userListStorageKey = 'buzzer-user-list'
+
+      const getSavedUserList = () => {
+        try {
+          return JSON.parse(localStorage.getItem(userListStorageKey)) || {}
+        } catch (error) {
+          return {}
+        }
+      }
+
+      const saveUserList = () => {
+        try {
+          localStorage.setItem(userListStorageKey, JSON.stringify(user_list))
+        } catch (error) {
+          console.warn('Unable to save user data', error)
+        }
+      }
+      
+      const updateState = (state) => {
+        const visual = {
+          'active': 'Activ&eacute;s',
+          'inactive': 'D&eacute;sactiv&eacute;s'
+        }
+        buzzerState.innerHTML = 'Buzzers ' + visual[state]
+        buzzerState.classList.add(state)
+        buzzerState.classList.remove(toggleStates[state], 'hide')
+      }
+
+      const showUserList = () => {
+        userList.innerHTML = ''
+        let item
+        [...user_list]
+          .sort((userA, userB) => (Number(userB.score) || 0) - (Number(userA.score) || 0))
+          .forEach((user) => {
+            item = document.createElement('li')
+            item.innerHTML = `<img src="${user.avatar}" alt="${user.name}"> ${user.name}<label>${user.score || 0}</label>`
+            userList.appendChild(item)
+          })
+        show(userListContainer)
+      }
+
+      const findUserByName = (name) => user_list.find((user) => user.name === name)
+
+      const renderBuzz = (buzz) => {
+        const buzzerUser = findUserByName(buzz.name) || { name: buzz.name, avatar: '' }
+        const buzzElement = document.createElement('li')
+        buzzElement.classList.add(buzz.answer || 'pending')
+        buzzElement.innerHTML = `<img src="${buzzerUser.avatar}" alt="${buzzerUser.name}"> ${buzzerUser.name}`
+        buzzList.appendChild(buzzElement)
+      }
+
+      const socket = io(location.origin + '/board', {
+        transports: ['websocket'],
+        upgrade: false,
+        forceNew: true
+      })
+
+      socket.on('error', (err) => {
+        console.error('WebSocket error', err)
+      })
+      socket.on('connect_error', (err) => {
+        console.error('Connection error', err)
+      })
+      socket.on('connect', () => {
+        console.log('Connected to server')
+        // socket.emit('board-connected')
+      })
+      socket.on('disconnect', () => {
+        console.warn('Disconnected from server')
+      })
+
+      socket.on('current-state', (state) => {
+        user_list = state.users
+        if(user_list.length > 0) {
+          showUserList()
+        }
+        if (state.active) {
+          if (state.buzzes.length > 0) {
+            buzzList.innerHTML = ''
+            state.buzzes.forEach(renderBuzz)
+            hide(buzzerState)
+            hide(qrCodeUserContainer)
+            hide(qrCodeHostContainer)
+            show(buzzListContainer)
+          } else {
+            updateState('active')
+          }
+        }
+      })
+
+      socket.on('buzzer-activated', () => {
+        buzzList.innerHTML = ''
+        updateState('active')
+        hide(buzzListContainer)
+        hide(qrCodeUserContainer)
+        hide(qrCodeHostContainer)
+        show(buzzerState)
+      })
+
+      socket.on('buzzer-deactivated', () => {
+        updateState('inactive')
+        hide(buzzListContainer)
+        hide(qrCodeUserContainer)
+        hide(qrCodeHostContainer)
+        show(buzzerState)
+      })
+
+      socket.on('event-restarted', () => {
+        user_list = []
+        buzzList.innerHTML = ''
+        userList.innerHTML = ''
+        buzzerState.innerHTML = 'Jeu<br>Pr&ecirc;t'
+        buzzerState.classList.remove('active', 'inactive')
+        hide(buzzListContainer)
+        hide(userListContainer)
+        show(qrCodeUserContainer)
+        show(qrCodeHostContainer)
+        show(buzzerState)
+      })
+
+      socket.on('buzzes-updated', (buzzes) => {
+        buzzList.innerHTML = ''
+        buzzes.forEach(renderBuzz)
+        hide(buzzerState)
+        hide(qrCodeUserContainer)
+        hide(qrCodeHostContainer)
+        show(buzzListContainer)
+      })
+
+      socket.on('users-updated', (users) => {
+        user_list = users
+        showUserList()
+      })
+
+    </script>
+    </body>
+</html>

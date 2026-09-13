@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Buzzer Host</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="icon.png">
+    <style type="text/css">
+      body {
+        width: 90%;
+        max-width: 800px;
+        margin: 0 auto;
+        font-family: sans-serif;
+        background-color: black;
+        color: white;
+      }
+
+      h1, h2 {
+        text-align: center;
+        text-transform: capitalize;
+      }
+
+      ol {
+        font-size: 22px;
+        padding: 0;
+        margin: 0;
+        list-style-position: inside;
+      }
+
+      input, button {
+        padding: 10px 0;
+        font-size: 16px;
+        line-height: 1.25;
+        box-sizing: border-box;
+        text-align: center;
+        border: 1px solid rgba(0, 0, 0, 0.25);
+      }
+
+      input[type=button], button {
+        color: white;
+        cursor: pointer;
+        background-color: #3995f9;
+      }
+
+      input[type=button]:hover, input[type=button]:focus,
+      button:hover, button:focus {
+        background-color: #4cb0f9;
+      }
+
+      #pass-input input {
+        width: 100%;
+        margin-bottom: 15px;
+      }
+
+      .disabled {
+        opacity: 0.5 !important;
+        pointer-events: none !important;
+      }
+      .active {
+        color: forestgreen;
+      }
+      .inactive {
+        color: red;
+      }
+
+      #clock-container {
+        line-height: 39px;
+        font-size: 26px;
+        text-align: center;
+        border: 1px solid rgba(0, 0, 0, 0.25);
+        box-sizing: border-box;
+      }
+
+      .rounded {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 15px;
+      }
+
+      .rounded button {
+        width: 10rem;
+        height: 10rem;
+        padding: 1rem;
+        border-radius: 50%;
+      }
+
+      .buzzer-control {
+        font-size: 1.7rem;
+      }
+
+      .answer-control {
+        font-size: 5rem;
+      }
+
+      #activate-buzzer, #answer-ok {
+        background-color: forestgreen;
+      }
+
+      #deactivate-buzzer, #answer-ko  {
+        background-color: red;
+      }
+
+      #reset-container {
+        text-align: center;
+        position:absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        padding-bottom: 15px;
+        margin:0;
+      }
+
+      #reset-container input {
+        width: 80%;
+        border-radius: 9999px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Buzzer</h1>
+    <div id="host-panel">
+      <h2 id="buzzer-state">Jeu Pr&ecirc;t</h2>
+      <div class="rounded">
+        <button type="button" class="buzzer-control" id="activate-buzzer">Activer<br>Buzzer</button>
+        <button type="button" class="buzzer-control" id="deactivate-buzzer">D&eacute;sactiver<br>Buzzer</button>
+      </div>
+
+      <h2 id="answer-state">r&eacute;ponse</h2>
+      <div class="rounded answer-controls disabled">
+        <button type="button" class="answer-control" id="answer-ok">&#128077;</button>
+        <button type="button" class="answer-control" id="answer-ko">&#128078;</button>
+      </div>
+
+      <div id="reset-container">
+        <input type="button" class="buzzer-control" id="restart-event" value="Red&eacute;marrer le Jeu">
+      </div>
+    </div>
+    <script type="text/javascript" src="/socket.io/socket.io.js"></script>
+    <script type="text/javascript">
+      const $ = s => document.querySelector(s)
+      const $$ = s => document.querySelectorAll(s)
+
+      const buzzerState = $('#buzzer-state')
+      const toggleStates = {'active': 'inactive', 'inactive': 'active'}
+      const answerControls = $('.answer-controls')
+
+      const updateState = (state) => {
+        const visual = {
+          'active': 'Activ&eacute;s',
+          'inactive': 'D&eacute;sactiv&eacute;s'
+        }
+        buzzerState.innerHTML = 'Buzzers ' + visual[state]
+        buzzerState.classList.add(state)
+        buzzerState.classList.remove(toggleStates[state])
+      }
+
+        const socket = io(location.origin + '/host', {
+          transports: ['websocket'],
+          upgrade: false,
+          forceNew: true
+        })
+
+        socket.on('error', (err) => {
+          console.error('WebSocket error', err)
+        })
+        socket.on('connect_error', (err) => {
+          console.error('Connection error', err)
+        })
+        socket.on('connect', () => {
+          console.log('Connected to server')
+          // socket.emit('host-connected')
+        })
+        socket.on('disconnect', () => {
+          console.warn('Disconnected from server')
+        })
+
+        socket.on('current-state', (state) => {
+          console.log('Updating state')
+          if (state.active) updateState('active')
+          answerControls.classList.remove('disabled')
+          if (state.buzzes.filter(({ answer }) => answer === null).length == 0 || state.buzzes.filter(({ answer }) => answer === 'ok').length > 0) answerControls.classList.add('disabled')
+        })
+
+        $$('.buzzer-control').forEach(el => {
+          el.addEventListener('click', () => {
+            socket.emit(el.id, true) // override true for these actions
+          })
+        })
+
+        $$('.answer-control').forEach(el => {
+          el.addEventListener('click', () => {
+            socket.emit(el.id, true) // override true for these actions
+          })
+        })
+
+        socket.on('buzzer-activated', () => {
+          console.log('Buzzer active')
+          updateState('active')
+          answerControls.classList.add('disabled')
+        })
+
+        socket.on('buzzer-deactivated', () => {
+          console.log('Buzzer inactive')
+          updateState('inactive')
+          answerControls.classList.add('disabled')
+        })
+
+        socket.on('event-restarted', () => {
+          console.log('Event restarted')
+          buzzerState.innerHTML = 'Jeu Pr&ecirc;t'
+          buzzerState.classList.remove('active', 'inactive')
+          answerControls.classList.add('disabled')
+        })
+
+        socket.on('user-buzzed', (buzzerName) => {
+          console.log(buzzerName, 'buzzed')
+          answerControls.classList.remove('disabled')
+        })
+
+        socket.on('answer-controls-disabled', () => {
+          answerControls.classList.add('disabled')
+        })
+
+    </script>
+  </body>
+</html>

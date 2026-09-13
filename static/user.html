@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Buzzer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1">
+    <link rel="icon" type="image/png" href="icon.png">
+    <style type="text/css">
+      * {
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      @font-face {
+        font-family: 'Komika text';
+        font-style: normal;
+        src: local('Komika Text'), local('Komika text'), url('KOMTXT__.ttf') format('truetype');
+      }
+
+      html {
+        height: 100%;
+      }
+
+      body {
+        height: 100%;
+        margin: 0 auto;
+        padding-bottom: 6%;
+        box-sizing: border-box;
+        text-align: center;
+        font-family: 'Komika text', sans-serif;
+        background-color: black;
+        color: white;
+      }
+
+      .hide {
+        display: none !important;
+      }
+      .show {
+        display: block !important;
+      }
+      .active {
+        color: greenyellow;
+      }
+
+      #user-input {
+        padding: 0 5%;
+      }
+
+      label {
+        display: inline-block;
+        margin-bottom: .5rem;
+      }
+
+      h2 {
+        font-size: 2rem;
+      }
+
+      input {
+        font-family: inherit;
+        font-size: 1rem;
+      }
+
+      input[type=text] {
+        display: block;
+        width: auto;
+        padding: .75rem .75rem;
+        font-size: 3rem;
+        line-height: 1.25;
+        border: none;
+        background-color: black;
+        color: white;
+      }
+      
+      input[type=button] {
+        width: 80%;
+        font-size: 2rem;
+        color: #fff;
+        cursor: pointer;
+        border: 1px solid #007bff;
+        background-color: #007bff;
+        margin-top: 1.5rem;
+        padding: .6rem .75rem;
+        border-radius: 9999px;
+      }
+
+      .grid {
+        height: 100%;
+        display: flex;
+        align-items: center;
+      }
+
+      .grid-cell {
+        flex: 1;
+      }
+      
+      #user-avatar-container {
+        display: flex;
+        width: 100%;
+        box-sizing: border-box;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: stretch;
+        gap: 0rem;
+        border: 2px solid #007bff;
+        border-radius: 5rem;
+      }
+
+      #user-name {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        flex: 1 1 auto;
+        border: none;
+        outline: none;
+        border-radius: 9999px;
+      }
+
+      #user-avatar {
+        width: 7rem;
+        height: 7rem;
+        flex: 0 0 7rem;
+        object-fit: cover;
+        margin: -0.75rem;
+      }
+
+      .buzzer {
+        position: relative;
+        top: 0;
+        color: white;
+        cursor: pointer;
+        width: 85vmin;
+        height: 85vmin;
+        margin: 0 auto;
+        border-radius: 50%;
+        overflow: hidden;
+        background: #e03e31;
+        box-shadow: 0px 6vmin 12vmin 0px #cb1a02, 0px 6vmin 6vmin rgba(0,0,0,.7);
+        transition: all .3s ease;
+        text-shadow: 1px 1px 0 rgba(140,140,140,0.6) , -1px -1px 1px rgba(0,0,0,0.67);
+      }
+
+      .buzzer:active, .buzzed, .buzzed:active {
+        top: 4vmin;
+        color: #be0303;
+        background: #ff2727;
+        box-shadow: 0px 3px 0px rgba(219,31,5,1), 0px 3px 6px rgba(0,0,0,.9);
+        transition-duration: .15s;
+      }
+
+      .buzzed, .buzzed:active {
+        cursor: not-allowed;
+      }
+
+      .avatar-selection {
+        max-height: 285px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 0.75rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0;
+      }
+
+      .avatar-selection input[type="radio"] {
+        position: absolute;
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+
+      .avatar-selection .avatar {
+        width: 5rem;
+        height: 5rem;
+        object-fit: cover;
+        cursor: pointer;
+        margin: -0.75rem;
+      }
+
+      .avatar-selection input[type="radio"]:checked + .avatar {
+        background-color: #00ff22;
+        border-radius: 50%;
+      }
+
+      .avatar-selection .avatar:hover {
+        background-color: #007bff;
+        border-radius: 50%;
+      }
+
+      .buzzer p {
+        color: currentColor;
+        font-family: inherit;
+        font-size: 15vmin; /* Variable font size */
+        line-height: 15vmin;
+        margin-top: calc(50% - calc(15vmin)/2);
+        text-align: center;
+        font-weight: bold;
+
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="user-input" class="grid">
+      <div class="grid-cell">
+        <h2>Rejoindre le jeu</h2>
+        <div id="user-avatar-container">
+          <img id="user-avatar" src="" alt="Avatar">
+          <input type="text" id="user-name" placeholder="Nom" title="Nom du joueur." required>
+        </div>
+        <div class="avatar-selection"></div>
+        <input type="button" id="join" value="Jouer">
+      </div>
+    </div>
+
+    <div id="buzz-container" class="grid hide">
+      <audio id="buzzer-audio" src="sound/buzzer.mp3"></audio>
+      <audio id="answer-audio"></audio>
+      <div class="grid-cell">
+        <div class="buzzer">
+          <p>BUZZ</p>
+        </div>
+      </div>
+    </div>
+
+    <script type="text/javascript" src="/socket.io/socket.io.js"></script>
+    <script type="text/javascript">
+      const $ = s => document.querySelector(s)
+      const name = $('#user-name')
+      const buzzer = $('.buzzer')
+      const buzzerText = $('.buzzer>p')
+      const buzzerAudio = $('#buzzer-audio')
+      const answerAudio = $('#answer-audio')
+      const userStorageKey = 'buzzer-user'
+      let buzzerActive = false
+      let socket
+
+      const getSavedUser = () => {
+        try {
+          return JSON.parse(localStorage.getItem(userStorageKey)) || {}
+        } catch (error) {
+          return {}
+        }
+      }
+
+      const getHashName = () => {
+        const hashName = location.hash.substring(1)
+        try {
+          return decodeURIComponent(hashName)
+        } catch (error) {
+          return hashName
+        }
+      }
+
+      const saveUser = () => {
+        try {
+          localStorage.setItem(userStorageKey, JSON.stringify({
+            name: name.value,
+            avatar: $('input[name="avatar"]:checked')?.value || ''
+          }))
+        } catch (error) {
+          console.warn('Unable to save user data', error)
+        }
+      }
+
+      const savedUser = getSavedUser()
+      name.value = getHashName() || savedUser.name || ''
+
+      fetch('/avatar')
+        .then(response => response.json())
+        .then(files => {
+          const savedAvatarIndex = files.indexOf(savedUser.avatar)
+          const checkedAvatar = savedAvatarIndex === -1
+            ? Math.floor(Math.random() * files.length)
+            : savedAvatarIndex
+
+          for (const [index, file] of files.entries()) {
+            const label = document.createElement('label')
+            const checked = index === checkedAvatar ? ' checked' : ''
+            label.innerHTML = `<input type="radio" name="avatar" value="${file}"${checked}><img src="${file}" alt="${file}" class="avatar">`
+            label.querySelector('input').addEventListener('click', (event) => {
+              $('#user-avatar').src = event.target.value
+            })
+            $('.avatar-selection').appendChild(label)
+            if(checked) {
+              $('#user-avatar').src = file
+            }
+          }
+        })
+        .catch(error => {
+          console.error('Unable to load avatars', error)
+        })
+
+      $('#join').addEventListener('click', () => {
+        name.value = name.value.trim()
+        if (!name.value) {
+          name.reportValidity()
+          name.focus()
+          return
+        }
+
+        socket = io(location.origin + '/user', {
+          transports: ['websocket'],
+          upgrade: false,
+          forceNew: true
+        })
+
+        socket.on('error', (err) => {
+          console.error('WebSocket error', err)
+        })
+        socket.on('connect_error', (err) => {
+          console.error('Connection error', err)
+        })
+        socket.on('connect', () => {
+          saveUser()
+          $('#user-input').classList.add('hide')
+          $('#buzz-container').classList.remove('hide')
+          document.title = 'Buzzer - ' + name.value
+          location.hash = '#' + name.value // set hash for reloads
+          socket.emit('user-connected', {
+            name: name.value,
+            avatar: $('input[name="avatar"]:checked')?.value || ''
+          })
+        })
+        socket.on('disconnect', () => {
+          console.warn('Disconnected from server')
+        })
+
+        socket.on('buzzer-activated', () => {
+          buzzerActive = true
+          buzzer.classList.remove('buzzed')
+          buzzerText.textContent = 'BUZZ'
+          buzzer.title = 'Buzzer Active'
+        })
+
+        socket.on('buzzer-deactivated', () => {
+          buzzerActive = false
+          buzzer.classList.add('buzzed')
+          // buzzerText.textContent = 'BUZZED'
+          buzzer.title = 'Buzzer Inactive'
+        })
+
+        socket.on('answer', (answer) => {
+          if (answer !== 'ok' && answer !== 'ko') return
+          answerAudio.src = `sound/answer-${answer}.mp3`
+          answerAudio.currentTime = 0
+          answerAudio.play()
+        })
+
+        socket.on('event-restarted', () => {
+          location.reload(false)
+        })
+      })
+
+      const buzz = () => {
+        if (!buzzer.classList.contains('buzzed')) {
+          buzzerAudio.play()
+        }
+        if (buzzerActive) {
+          buzzerActive = false
+          socket.emit('buzz')
+          buzzer.classList.add('buzzed')
+          buzzerText.textContent = 'BUZZED'
+          buzzer.title = 'Buzzer Inactive'
+          buzzerAudio.play()
+        }
+      }
+
+      buzzer.addEventListener('mousedown', buzz)
+      buzzer.addEventListener('touchstart', buzz, {passive: true})
+    </script>
+  </body>
+</html>

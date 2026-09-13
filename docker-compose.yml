@@ -1,0 +1,9 @@
+services:
+  buzzer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: buzzer
+    ports:
+      - "4000:4000"
+    restart: unless-stopped
