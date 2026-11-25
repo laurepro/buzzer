@@ -4,6 +4,8 @@
     <title>Buzzer Host</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/png" href="icon.png">
+    <link rel="manifest" href="/manifest-host.webmanifest">
+    <meta name="theme-color" content="#000000">
     <style type="text/css">
       body {
         width: 90%;
@@ -92,6 +94,98 @@
         font-size: 5rem;
       }
 
+      #undo-answer {
+        display: block;
+        width: min(100%, 20rem);
+        min-height: 3rem;
+        margin: 0.75rem auto 1rem;
+        border-radius: 9999px;
+        font-size: 1.1rem;
+      }
+
+      #undo-answer:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .answer-settings {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.5rem;
+        max-width: 36rem;
+        margin: 0 auto 1rem;
+        padding: 0;
+        border: 0;
+      }
+
+      .answer-setting {
+        position: relative;
+        margin: 0;
+        cursor: pointer;
+      }
+
+      .answer-setting input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+
+      .answer-setting span {
+        display: flex;
+        min-height: 3rem;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        padding: 0.5rem 0.25rem;
+        border: 2px solid #555;
+        border-radius: 9999px;
+        background: #292929;
+        font-size: clamp(0.8rem, 3vw, 1rem);
+        line-height: 1.1;
+      }
+
+      .answer-setting input:checked + span {
+        border-color: white;
+        background: #3995f9;
+      }
+
+      .answer-setting input:focus-visible + span {
+        outline: 3px solid #ffdc00;
+        outline-offset: 2px;
+      }
+
+      .answer-settings:disabled .answer-setting {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      #aggressive-mode:checked + span {
+        background: #c62828;
+      }
+
+      #answer-target {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        margin: 0 auto 1rem;
+        font-size: 1.5rem;
+        font-weight: bold;
+      }
+
+      #answer-target[hidden] {
+        display: none;
+      }
+
+      #answer-target img {
+        width: 4rem;
+        height: 4rem;
+        border: 2px solid white;
+        border-radius: 50%;
+        object-fit: cover;
+      }
+
       #activate-buzzer, #answer-ok {
         background-color: forestgreen;
       }
@@ -114,6 +208,58 @@
         width: 80%;
         border-radius: 9999px;
       }
+
+      @media (max-width: 600px) {
+        body {
+          width: 94%;
+          min-height: 100vh;
+          min-height: 100dvh;
+          display: flex;
+          flex-direction: column;
+          padding-bottom: max(1rem, env(safe-area-inset-bottom));
+          box-sizing: border-box;
+        }
+
+        #host-panel {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .rounded {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .rounded button {
+          width: 100%;
+          max-width: 10rem;
+          height: auto;
+          aspect-ratio: 1;
+          justify-self: center;
+          padding: 0.5rem;
+        }
+
+        .buzzer-control {
+          font-size: clamp(1rem, 5vw, 1.5rem);
+        }
+
+        .answer-control {
+          font-size: clamp(3rem, 16vw, 4.5rem);
+        }
+
+        #reset-container {
+          position: static;
+          margin-top: auto;
+          padding: 1rem 0;
+        }
+
+        #reset-container input {
+          width: 100%;
+          min-height: 3rem;
+        }
+      }
     </style>
   </head>
   <body>
@@ -126,10 +272,33 @@
       </div>
 
       <h2 id="answer-state">r&eacute;ponse</h2>
+      <fieldset id="answer-settings" class="answer-settings" aria-label="Réglages des points">
+        <label class="answer-setting">
+          <input type="radio" name="answer-points" value="1" checked>
+          <span>1</span>
+        </label>
+        <label class="answer-setting">
+          <input type="radio" name="answer-points" value="3">
+          <span>3</span>
+        </label>
+        <label class="answer-setting">
+          <input type="radio" name="answer-points" value="5">
+          <span>5</span>
+        </label>
+        <label class="answer-setting">
+          <input type="checkbox" id="aggressive-mode">
+          <span>Agressive</span>
+        </label>
+      </fieldset>
+      <div id="answer-target" hidden>
+        <img id="answer-avatar" alt="">
+        <span id="answer-name"></span>
+      </div>
       <div class="rounded answer-controls disabled">
         <button type="button" class="answer-control" id="answer-ok">&#128077;</button>
         <button type="button" class="answer-control" id="answer-ko">&#128078;</button>
       </div>
+      <button type="button" id="undo-answer" disabled>Annuler la dernière réponse</button>
 
       <div id="reset-container">
         <input type="button" class="buzzer-control" id="restart-event" value="Red&eacute;marrer le Jeu">
@@ -139,88 +308,90 @@
     <script type="text/javascript">
       const $ = s => document.querySelector(s)
       const $$ = s => document.querySelectorAll(s)
+      const socket = io(location.origin + '/host', {
+        transports: ['websocket'],
+        upgrade: false,
+        forceNew: true
+      })
+      const answerSettingsControls = $('#answer-settings')
+
+      $$('.buzzer-control').forEach((el) => el.addEventListener('click', () => {
+        if (socket.connected) socket.emit(el.id, true)
+      }))
+      $$('.answer-control').forEach((el) => el.addEventListener('click', () => {
+        if (socket.connected) socket.emit(el.id, true)
+      }))
+      $('#undo-answer').addEventListener('click', () => {
+        if (socket.connected) socket.emit('undo-answer')
+      })
+      $$('input[name="answer-points"]').forEach((input) => input.addEventListener('change', () => {
+        if (input.checked && socket.connected && !answerSettingsControls.disabled) {
+          socket.emit('set-answer-points', Number(input.value))
+        }
+      }))
+      $('#aggressive-mode').addEventListener('change', (event) => {
+        if (socket.connected && !answerSettingsControls.disabled) {
+          socket.emit('set-aggressive-mode', event.target.checked)
+        }
+      })
 
       const buzzerState = $('#buzzer-state')
-      const toggleStates = {'active': 'inactive', 'inactive': 'active'}
       const answerControls = $('.answer-controls')
-
+      const answerTarget = $('#answer-target')
+      const answerAvatar = $('#answer-avatar')
+      const answerName = $('#answer-name')
+      const undoAnswer = $('#undo-answer')
       const updateState = (state) => {
-        const visual = {
-          'active': 'Activ&eacute;s',
-          'inactive': 'D&eacute;sactiv&eacute;s'
-        }
-        buzzerState.innerHTML = 'Buzzers ' + visual[state]
+        const visual = { active: 'Activés', inactive: 'Désactivés' }
+        buzzerState.textContent = 'Buzzers ' + visual[state]
         buzzerState.classList.add(state)
-        buzzerState.classList.remove(toggleStates[state])
+        buzzerState.classList.remove(state === 'active' ? 'inactive' : 'active')
       }
 
-        const socket = io(location.origin + '/host', {
-          transports: ['websocket'],
-          upgrade: false,
-          forceNew: true
-        })
-
-        socket.on('error', (err) => {
-          console.error('WebSocket error', err)
-        })
-        socket.on('connect_error', (err) => {
-          console.error('Connection error', err)
-        })
-        socket.on('connect', () => {
-          console.log('Connected to server')
-          // socket.emit('host-connected')
-        })
-        socket.on('disconnect', () => {
-          console.warn('Disconnected from server')
-        })
-
-        socket.on('current-state', (state) => {
-          console.log('Updating state')
-          if (state.active) updateState('active')
-          answerControls.classList.remove('disabled')
-          if (state.buzzes.filter(({ answer }) => answer === null).length == 0 || state.buzzes.filter(({ answer }) => answer === 'ok').length > 0) answerControls.classList.add('disabled')
-        })
-
-        $$('.buzzer-control').forEach(el => {
-          el.addEventListener('click', () => {
-            socket.emit(el.id, true) // override true for these actions
-          })
-        })
-
-        $$('.answer-control').forEach(el => {
-          el.addEventListener('click', () => {
-            socket.emit(el.id, true) // override true for these actions
-          })
-        })
-
-        socket.on('buzzer-activated', () => {
-          console.log('Buzzer active')
-          updateState('active')
+      socket.on('current-state', (state) => {
+        if (state.active) updateState('active')
+        answerControls.classList.remove('disabled')
+        if (!state.buzzes.some(({ answer }) => answer === null) || state.buzzes.some(({ answer }) => answer === 'ok')) {
           answerControls.classList.add('disabled')
-        })
-
-        socket.on('buzzer-deactivated', () => {
-          console.log('Buzzer inactive')
-          updateState('inactive')
-          answerControls.classList.add('disabled')
-        })
-
-        socket.on('event-restarted', () => {
-          console.log('Event restarted')
-          buzzerState.innerHTML = 'Jeu Pr&ecirc;t'
-          buzzerState.classList.remove('active', 'inactive')
-          answerControls.classList.add('disabled')
-        })
-
-        socket.on('user-buzzed', (buzzerName) => {
-          console.log(buzzerName, 'buzzed')
-          answerControls.classList.remove('disabled')
-        })
-
-        socket.on('answer-controls-disabled', () => {
-          answerControls.classList.add('disabled')
-        })
+        }
+      })
+      socket.on('answer-target-updated', (target) => {
+        if (!target) {
+          answerTarget.hidden = true
+          return
+        }
+        answerAvatar.src = target.avatar
+        answerName.textContent = target.name
+        answerTarget.hidden = false
+      })
+      socket.on('answer-settings-updated', (settings) => {
+        const selectedPoints = $('input[name="answer-points"][value="' + settings.points + '"]')
+        if (selectedPoints) selectedPoints.checked = true
+        $('#aggressive-mode').checked = settings.aggressive === true
+        answerSettingsControls.disabled = settings.locked === true
+      })
+      socket.on('buzzer-activated', () => {
+        updateState('active')
+        answerControls.classList.add('disabled')
+      })
+      socket.on('buzzer-deactivated', () => {
+        updateState('inactive')
+        answerControls.classList.add('disabled')
+      })
+      socket.on('event-restarted', () => {
+        buzzerState.textContent = 'Jeu Prêt'
+        buzzerState.classList.remove('active', 'inactive')
+        answerControls.classList.add('disabled')
+      })
+      socket.on('user-buzzed', () => answerControls.classList.remove('disabled'))
+      socket.on('answer-controls-disabled', () => answerControls.classList.add('disabled'))
+      socket.on('answer-controls-enabled', () => answerControls.classList.remove('disabled'))
+      socket.on('undo-available', (available) => {
+        undoAnswer.disabled = available !== true
+      })
 
     </script>
+    <script src="/wake-lock.js"></script>
+    <script src="/pwa.js"></script>
   </body>
 </html>

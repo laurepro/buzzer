@@ -4,6 +4,8 @@
     <title>Buzzer Board</title>
     <meta name="viewport" content="width=device-width, initial-scale=0.5, maximum-scale=0.5, user-scalable=no">
     <link rel="icon" type="image/png" href="icon.png">
+    <link rel="manifest" href="/manifest-board.webmanifest">
+    <meta name="theme-color" content="#000000">
     <style type="text/css">
       @font-face {
         font-family: 'Komika text';
@@ -39,11 +41,35 @@
       }
 
       #buzzer-state {
-        font-size: 13vw;
+        position:absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 10vw;
+        margin: 0;
+        text-align: center;
+      }
+
+      #answer-points {
+        margin: 0.25rem 0 1rem;
+        font-size: clamp(3rem, 10vw, 7rem);
+        position: absolute;
+        top: 10%;
+        left: 50%;
+        transform: translate(-50%, -50%); 
       }
 
       #clock-container {
         font-size: 31vw;
+      }
+
+      .buzzlist h1  {
+        font-size: 2vw;
+        display: flex;
+        justify-content: space-between;
+        width: 80%;
+        margin: 1.5rem 1.5rem 1.5rem auto;
+        padding: 0 1.5rem;
       }
 
       #buzz-list {
@@ -135,7 +161,7 @@
 
       #connection-qrcode {
         display: block;
-        width: min(24vw, 220px);
+        width: min(50vw, 400px);
         height: auto;
         margin: 1rem auto;
         background: white;
@@ -145,14 +171,14 @@
         position: absolute;
         bottom: 0;
         right: 10px;     
-        font-size: 1.3rem   
+        font-size: 2rem
       }
 
       #qrcode-host-container {
         position: absolute;
         bottom: 0;
         left: 10px;     
-        font-size: 1.3rem   
+        font-size: 2rem
       }
     </style>
   </head>
@@ -165,11 +191,12 @@
       </div>
       <div class="gamearea">
         <div class="buzzlist hide">
-          <h1>Qui a Buzz&eacute; ?</h1>
+          <h1><span>Qui a Buzz&eacute; ?</span><span id="buzzlist-answer-points"></span></h1>
           <ol id="buzz-list"></ol>
         </div>
 
         <h1 id="buzzer-state">Jeu<br>Pr&ecirc;t</h1>
+        <p id="answer-points" class="hide" aria-live="polite"></p>
         <div id="qrcode-user-container">
           <p>Scanner le QR code<br>pour rejoindre la partie</p>
           <img id="connection-qrcode" src="/qrcode?user" alt="QR code de connexion">
@@ -187,6 +214,8 @@
       const hide = elem => elem.classList.add('hide')
 
       const buzzerState = $('#buzzer-state')
+      const answerPoints = $('#answer-points')
+      const buzzlistAnswerPoints = $('#buzzlist-answer-points')
       const buzzList = $('#buzz-list')
       const buzzListContainer = buzzList.parentNode
       const toggleStates = {'active': 'inactive', 'inactive': 'active'}
@@ -195,10 +224,11 @@
       const userList = $('#user-list')
       const userListContainer = userList.parentNode 
       const userListStorageKey = 'buzzer-user-list'
+      let answerSettings = { points: 1, aggressive: false }
 
       const getSavedUserList = () => {
         try {
-          return JSON.parse(localStorage.getItem(userListStorageKey)) || {}
+          return JSON.parse(sessionStorage.getItem(userListStorageKey)) || {}
         } catch (error) {
           return {}
         }
@@ -206,7 +236,7 @@
 
       const saveUserList = () => {
         try {
-          localStorage.setItem(userListStorageKey, JSON.stringify(user_list))
+          sessionStorage.setItem(userListStorageKey, JSON.stringify(user_list))
         } catch (error) {
           console.warn('Unable to save user data', error)
         }
@@ -214,22 +244,39 @@
       
       const updateState = (state) => {
         const visual = {
-          'active': 'Activ&eacute;s',
-          'inactive': 'D&eacute;sactiv&eacute;s'
+          'active': 'Activés',
+          'inactive': 'Désactivés'
         }
-        buzzerState.innerHTML = 'Buzzers ' + visual[state]
+        buzzerState.textContent = 'Buzzers ' + visual[state]
         buzzerState.classList.add(state)
         buzzerState.classList.remove(toggleStates[state], 'hide')
+        updateAnswerPoints()
+      }
+
+      const updateAnswerPoints = () => {
+        const sign = answerSettings.aggressive ? '+/-' : '+'
+        const unit = answerSettings.points === 1 ? ' point' : ' points'
+        answerPoints.textContent = `${sign}${answerSettings.points}${unit}`
+        buzzlistAnswerPoints.textContent = answerPoints.textContent
+        if (buzzerState.classList.contains('active') && !buzzerState.classList.contains('hide')) {
+          show(answerPoints)
+        } else {
+          hide(answerPoints)
+        }
       }
 
       const showUserList = () => {
-        userList.innerHTML = ''
-        let item
+        userList.innerHTML = '';
         [...user_list]
           .sort((userA, userB) => (Number(userB.score) || 0) - (Number(userA.score) || 0))
           .forEach((user) => {
-            item = document.createElement('li')
-            item.innerHTML = `<img src="${user.avatar}" alt="${user.name}"> ${user.name}<label>${user.score || 0}</label>`
+            const item = document.createElement('li')
+            const avatar = document.createElement('img')
+            avatar.src = user.avatar
+            avatar.alt = user.name
+            const score = document.createElement('label')
+            score.textContent = String(Number(user.score) || 0)
+            item.append(avatar, document.createTextNode(` ${user.name}`), score)
             userList.appendChild(item)
           })
         show(userListContainer)
@@ -241,7 +288,10 @@
         const buzzerUser = findUserByName(buzz.name) || { name: buzz.name, avatar: '' }
         const buzzElement = document.createElement('li')
         buzzElement.classList.add(buzz.answer || 'pending')
-        buzzElement.innerHTML = `<img src="${buzzerUser.avatar}" alt="${buzzerUser.name}"> ${buzzerUser.name}`
+        const avatar = document.createElement('img')
+        avatar.src = buzzerUser.avatar
+        avatar.alt = buzzerUser.name
+        buzzElement.append(avatar, document.createTextNode(` ${buzzerUser.name}`))
         buzzList.appendChild(buzzElement)
       }
 
@@ -265,6 +315,12 @@
         console.warn('Disconnected from server')
       })
 
+      socket.on('answer-settings-updated', (settings) => {
+        if (![1, 3, 5].includes(settings?.points) || typeof settings.aggressive !== 'boolean') return
+        answerSettings = { points: settings.points, aggressive: settings.aggressive }
+        updateAnswerPoints()
+      })
+
       socket.on('current-state', (state) => {
         user_list = state.users
         if(user_list.length > 0) {
@@ -275,6 +331,7 @@
             buzzList.innerHTML = ''
             state.buzzes.forEach(renderBuzz)
             hide(buzzerState)
+            hide(answerPoints)
             hide(qrCodeUserContainer)
             hide(qrCodeHostContainer)
             show(buzzListContainer)
@@ -307,6 +364,7 @@
         userList.innerHTML = ''
         buzzerState.innerHTML = 'Jeu<br>Pr&ecirc;t'
         buzzerState.classList.remove('active', 'inactive')
+        hide(answerPoints)
         hide(buzzListContainer)
         hide(userListContainer)
         show(qrCodeUserContainer)
@@ -318,6 +376,7 @@
         buzzList.innerHTML = ''
         buzzes.forEach(renderBuzz)
         hide(buzzerState)
+        hide(answerPoints)
         hide(qrCodeUserContainer)
         hide(qrCodeHostContainer)
         show(buzzListContainer)
@@ -329,5 +388,7 @@
       })
 
     </script>
+    <script src="/wake-lock.js"></script>
+    <script src="/pwa.js"></script>
     </body>
 </html>
