@@ -543,6 +543,31 @@ user.on('connection', (socket) => {
     }
   })
 
+  socket.on('user-leave', () => {
+    if (!socket.uname || !socket.sessionId) return
+    const session = userSessions.get(socket.sessionId)
+    if (session) {
+      clearTimeout(session.timeout)
+      userSessions.delete(socket.sessionId)
+      const userIndex = state.users.indexOf(session.user)
+      if (userIndex !== -1) state.users.splice(userIndex, 1)
+      if (lastValidation?.player === session.user) {
+        lastValidation = null
+        host.emit('undo-available', false)
+      }
+    }
+
+    const previousBuzzCount = state.buzzes.length
+    state.buzzes = state.buzzes.filter(({ socketId }) => socketId !== socket.id)
+    if (state.buzzes.length !== previousBuzzCount) broadcastBuzzes()
+    markSocketActivity()
+    broadcastUsers()
+    host.emit('current-state', state)
+    broadcastAnswerTarget()
+    broadcastAnswerSettings()
+    socket.emit('user-left')
+  })
+
   socket.on('buzz', () => {
     if (socket.uname && state.active && !state.buzzes.some(({ socketId }) => socketId === socket.id)) {
       markSocketActivity()

@@ -331,6 +331,25 @@
         font-size: clamp(2rem, 12vmin, 5rem);
         line-height: 1.2;
       }
+
+      #bye-button {
+        position: fixed;
+        z-index: 20;
+        right: max(0.75rem, env(safe-area-inset-right));
+        bottom: max(0.75rem, env(safe-area-inset-bottom));
+        padding: 0.6rem 1.1rem;
+        border: 0;
+        border-radius: 9999px;
+        background: #3995f9;
+        color: white;
+        font: inherit;
+        font-size: 1rem;
+        cursor: pointer;
+      }
+
+      #bye-button[hidden] {
+        display: none;
+      }
     </style>
   </head>
   <body>
@@ -373,6 +392,7 @@
         </div>
       </div>
     </div>
+    <button type="button" id="bye-button" hidden>bye</button>
 
     <script type="text/javascript" src="/socket.io/socket.io.js"></script>
     <script type="text/javascript">
@@ -384,6 +404,7 @@
       const buzzerAudio = $("#buzzer-audio");
       const answerAudio = $("#answer-audio");
       const scoreBadge = $("#user-score");
+      const byeButton = $("#bye-button");
       const userStorageKey = "buzzer-user";
       let buzzerActive = false;
       let userSessionId = null;
@@ -420,6 +441,10 @@
           console.warn("Unable to save user data", error);
         }
       };
+
+      byeButton.addEventListener("click", () => {
+        if (socket?.connected) socket.emit("user-leave");
+      });
 
       const savedUser = getSavedUser();
       userSessionId =
@@ -501,6 +526,7 @@
             $('input[name="avatar"]:checked')?.value || "";
           $("#profile-name").textContent = name.value;
           $("#user-profile").hidden = false;
+          byeButton.hidden = false;
           document.title = "Buzzer - " + name.value;
           location.hash = "#" + name.value; // set hash for reloads
           socket.emit("user-connected", {
@@ -517,6 +543,17 @@
           $("#user-input").classList.remove("hide");
           $("#game-screen").classList.add("hide");
           socket.disconnect();
+        });
+
+        socket.on("user-left", () => {
+          userSessionId = null;
+          saveUser();
+          byeButton.hidden = true;
+          $("#user-profile").hidden = true;
+          $("#game-screen").classList.add("hide");
+          $("#user-input").classList.remove("hide");
+          socket.disconnect();
+          socket = null;
         });
 
         socket.on("answer-settings-updated", (settings) => {
@@ -599,7 +636,6 @@
       buzzer.addEventListener("mousedown", buzz);
       buzzer.addEventListener("touchstart", buzz, { passive: true });
     </script>
-    <script src="/wake-lock.js"></script>
     <script src="/pwa.js"></script>
   </body>
 </html>
