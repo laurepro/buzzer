@@ -205,6 +205,8 @@
 
         <h1 id="buzzer-state">Jeu<br />Pr&ecirc;t</h1>
         <p id="answer-points" class="hide" aria-live="polite"></p>
+        <audio id="buzzer-audio" src="/sound/buzzer.mp3" preload="auto"></audio>
+        <audio id="answer-audio" preload="auto"></audio>
         <div id="qrcode-user-container">
           <p>Scanner le QR code<br />pour rejoindre la partie</p>
           <img
@@ -231,6 +233,8 @@
 
       const buzzerState = $("#buzzer-state");
       const answerPoints = $("#answer-points");
+      const buzzerAudio = $("#buzzer-audio");
+      const answerAudio = $("#answer-audio");
       const buzzlistAnswerPoints = $("#buzzlist-answer-points");
       const buzzList = $("#buzz-list");
       const buzzListContainer = buzzList.parentNode;
@@ -241,6 +245,15 @@
       const userListContainer = userList.parentNode;
       const userListStorageKey = "buzzer-user-list";
       let answerSettings = { points: 1, aggressive: false };
+
+      const playSound = (audio, src) => {
+        if (src) audio.src = src;
+        audio.currentTime = 0;
+        const playback = audio.play();
+        if (playback?.catch) playback.catch((error) => {
+          console.warn("Unable to play sound", error);
+        });
+      };
 
       const getSavedUserList = () => {
         try {
@@ -426,6 +439,15 @@
         user_list = users;
         showUserList();
       });
+
+      socket.on("user-buzzed", () => playSound(buzzerAudio));
+
+      socket.on("answer-ok", () =>
+        playSound(answerAudio, "/sound/answer-ok.mp3"),
+      );
+      socket.on("answer-ko", () =>
+        playSound(answerAudio, "/sound/answer-ko.mp3"),
+      );
 
       async function toggelFullScreen() {
         try {

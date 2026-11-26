@@ -580,6 +580,7 @@ user.on('connection', (socket) => {
       }
       broadcastBuzzes()
       host.emit('user-buzzed', socket.uname)
+      board.emit('user-buzzed', socket.uname)
       broadcastAnswerTarget()
       broadcastAnswerSettings()
       // io.emit('user-buzzed', socket.uname)

@@ -382,8 +382,6 @@
         </div>
       </div>
       <div id="buzz-container">
-        <audio id="buzzer-audio" src="sound/buzzer.mp3"></audio>
-        <audio id="answer-audio"></audio>
         <div class="grid-cell">
           <div class="buzzer">
             <p id="answer-points" class="hide" aria-live="polite"></p>
@@ -401,8 +399,6 @@
       const buzzer = $(".buzzer");
       const buzzerText = $("#buzzer-status");
       const answerPoints = $("#answer-points");
-      const buzzerAudio = $("#buzzer-audio");
-      const answerAudio = $("#answer-audio");
       const scoreBadge = $("#user-score");
       const byeButton = $("#bye-button");
       const userStorageKey = "buzzer-user";
@@ -602,9 +598,6 @@
         socket.on("answer", (answer) => {
           if (answer !== "ok" && answer !== "ko") return;
           buzzerText.textContent = answer === "ok" ? "Yesss !" : "Oh ! No !";
-          answerAudio.src = `sound/answer-${answer}.mp3`;
-          answerAudio.currentTime = 0;
-          answerAudio.play();
         });
 
         socket.on("score-updated", (score) => {
@@ -620,16 +613,12 @@
       });
 
       const buzz = () => {
-        if (!buzzer.classList.contains("buzzed")) {
-          buzzerAudio.play();
-        }
         if (buzzerActive) {
           buzzerActive = false;
           socket.emit("buzz");
           buzzer.classList.add("buzzed");
           buzzerText.textContent = "BUZZED";
           buzzer.title = "Buzzer Inactive";
-          buzzerAudio.play();
         }
       };
 
