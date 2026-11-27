@@ -167,7 +167,7 @@
 
       #connection-qrcode {
         display: block;
-        width: min(50vw, 400px);
+        width: min(30vmin, 400px);
         height: auto;
         margin: 1rem auto;
         background: white;
@@ -177,14 +177,14 @@
         position: absolute;
         bottom: 0;
         right: 10px;
-        font-size: 2rem;
+        font-size: 3vmin;
       }
 
       #qrcode-host-container {
         position: absolute;
         bottom: 0;
         left: 10px;
-        font-size: 2rem;
+        font-size: 3vmin;
       }
     </style>
   </head>
@@ -206,6 +206,7 @@
         <h1 id="buzzer-state">Jeu<br />Pr&ecirc;t</h1>
         <p id="answer-points" class="hide" aria-live="polite"></p>
         <audio id="buzzer-audio" src="/sound/buzzer.mp3" preload="auto"></audio>
+        <audio id="start-audio" src="/sound/start.mp3" preload="auto"></audio>
         <audio id="answer-audio" preload="auto"></audio>
         <div id="qrcode-user-container">
           <p>Scanner le QR code<br />pour rejoindre la partie</p>
@@ -234,6 +235,7 @@
       const buzzerState = $("#buzzer-state");
       const answerPoints = $("#answer-points");
       const buzzerAudio = $("#buzzer-audio");
+      const startAudio = $("#start-audio");
       const answerAudio = $("#answer-audio");
       const buzzlistAnswerPoints = $("#buzzlist-answer-points");
       const buzzList = $("#buzz-list");
@@ -395,6 +397,7 @@
       });
 
       socket.on("buzzer-activated", () => {
+        playSound(startAudio);
         buzzList.innerHTML = "";
         updateState("active");
         hide(buzzListContainer);
@@ -447,6 +450,9 @@
       );
       socket.on("answer-ko", () =>
         playSound(answerAudio, "/sound/answer-ko.mp3"),
+      );
+      socket.on("answer-undone", () =>
+        playSound(answerAudio, "/sound/undo.mp3"),
       );
 
       async function toggelFullScreen() {

@@ -365,6 +365,7 @@ const undoLastAnswer = () => {
     state.buzzes.splice(Math.min(originalIndex, state.buzzes.length), 0, buzz)
   }
   lastValidation = null
+  board.emit('answer-undone')
 
   if (answer === 'ok') {
     for (const connectedUser of user.sockets.values()) {
