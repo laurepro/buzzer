@@ -14,7 +14,7 @@
   ```
 2. Démarrer le serveur buzzer (le port par défaut est 4000):
   ```
-  node index.js
+  npm start
   ```
 3. Ouvrir le tableau de bord sur un grand écran (TV, PC, tablette)
   ```
